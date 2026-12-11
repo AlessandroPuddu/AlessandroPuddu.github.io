@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SQLite to PostgreSQL Without a Big Bang | Alessandro Puddu</title>
+  <meta name="description" content="A rehearsed, verifiable way to move a live game or product backend from SQLite to PostgreSQL: one schema source of truth, row fingerprints, raw SQL differences, client contract tests and a reversible cutover.">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#f8f6f1">
+  <link rel="canonical" href="https://solidcodeinteractive.com/insights/sqlite-to-postgresql-cutover/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Moving a Live Product Backend from SQLite to PostgreSQL">
+  <meta property="og:description" content="A rehearsed, verifiable way to move a live game or product backend from SQLite to PostgreSQL: one schema source of truth, row fingerprints, raw SQL differences, client contract tests and a reversible cutover.">
+  <meta property="og:url" content="https://solidcodeinteractive.com/insights/sqlite-to-postgresql-cutover/">
+  <meta property="og:image" content="https://solidcodeinteractive.com/assets/images/og-engineering.png">
+  <meta property="article:published_time" content="2026-10-13">
+  <meta property="article:author" content="Alessandro Puddu">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/css/site.css?v=20261211-17">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"Article","headline":"Moving a Live Product Backend from SQLite to PostgreSQL","description":"A rehearsed, verifiable way to move a live game or product backend from SQLite to PostgreSQL: one schema source of truth, row fingerprints, raw SQL differences, client contract tests and a reversible cutover.","image":"https://solidcodeinteractive.com/assets/images/og-engineering.png","datePublished":"2026-10-13","dateModified":"2026-10-13","mainEntityOfPage":"https://solidcodeinteractive.com/insights/sqlite-to-postgresql-cutover/","author":{"@type":"Person","@id":"https://solidcodeinteractive.com/#person","name":"Alessandro Puddu"}}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header"><div class="container header-inner"><a class="brand" href="/"><strong>Solid Code Interactive</strong><span>Unity · XR · Full-Stack Engineering Studio</span></a><button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-navigation" data-nav-toggle><span aria-hidden="true"></span></button><nav class="site-nav" id="site-navigation" aria-label="Primary navigation" data-site-nav data-open="false"><ul class="nav-links"><li><a href="/work/" data-nav-link>Work</a></li><li><a href="/services/unity-xr-voice-ai/" data-nav-link>XR &amp; Voice AI</a></li><li><a href="/work-with-me/" data-nav-link>Services</a></li><li><a href="/capabilities/" data-nav-link>Capabilities</a></li><li><a href="/insights/" data-nav-link>Insights</a></li><li><a href="/about/" data-nav-link>Studio</a></li></ul><a class="button button-small button-dark" href="/contact/">Book a call</a></nav></div></header>
+  <main id="main-content">
+    <article>
+      <header class="article-header"><div class="container">
+        <nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="/">Home</a></li><li><a href="/insights/">Insights</a></li><li aria-current="page">SQLite to PostgreSQL</li></ol></nav>
+        <p class="eyebrow">Product backends</p><h1 class="article-title">Moving a Live Product Backend from SQLite to PostgreSQL</h1>
+        <p class="lead">SQLite is a sensible way to start a product and a common thing to outgrow. The move is rarely hard because of the schema; it is hard because live data, raw queries, background work and every client of the API assumed the old database.</p>
+        <div class="article-meta"><span>By Alessandro Puddu</span><time datetime="2026-10-13">13 October 2026</time><span>5 min read</span></div>
+      </div></header>
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Article contents"><strong>In this article</strong><ol><li><a href="#done">Define what “migrated” means before you start</a></li><li><a href="#schema">Make one schema the source of truth</a></li><li><a href="#rehearse">Rehearse the import until it is boring</a></li><li><a href="#runtime">Expect raw SQL and concurrency to behave differently</a></li><li><a href="#contracts">Protect every client of the API</a></li><li><a href="#cutover">Make the cutover reversible</a></li></ol></aside>
+        <div class="article-body">
+          <div class="article-note"><strong>Engineering patterns, not a client case study.</strong><span>Examples are generic. No client code, private project details or identifiable results are reproduced.</span></div>
+          <h2 id="done">Define what “migrated” means before you start</h2>
+          <p>Teams often treat a database migration as one task. It is at least five claims, and each needs its own evidence:</p>
+          <ol>
+          <li>The schema exists in the new database, and only one place defines it.</li>
+          <li>The data arrived intact, row for row.</li>
+          <li>The application behaves the same against it, raw queries and background jobs included.</li>
+          <li>Every client of the API, such as a game build or a mobile app, still reads the responses it expects.</li>
+          <li>Production switched over, with a way back until the new database has proven itself.</li>
+          </ol>
+          <p>Write these down with an owner and a verification step each. Confusing them is how a migration is declared finished while a renewal job or a report is still broken. Splitting them turns a risky weekend into small, reviewable increments that ship alongside normal product work.</p>
+
+          <h2 id="schema">Make one schema the source of truth</h2>
+          <p>A product that grew on SQLite often has schema logic in several places: ORM models, hand-written SQL patches applied once to production, and helper code that adds a missing column or rebuilds a table at startup. Consolidate all of it into one migration history for the target database and delete the runtime schema edits. If the application can still change its own schema when it boots, any verification you do is temporary. A small test that fails when code outside the migration history defines schema keeps it that way.</p>
+          <p>With an ORM such as Prisma, this usually means a fresh migration baseline for PostgreSQL, reviewed by hand for the types SQLite never enforced: timestamps stored as text or numbers, enums, JSON columns, booleans stored as integers, and text comparisons whose case sensitivity differs between the two databases.</p>
+
+          <h2 id="rehearse">Rehearse the import until it is boring</h2>
+          <p>Build a local migration lab that takes a consistent copy of production data, imports it and reports the result in minutes. Snapshot the source with SQLite's backup mechanism rather than copying a file that is still being written to, import tables in an explicit, versioned order, and make every run repeatable from scratch. Treat the lab's output as sensitive: reports should carry table names, counts and hashes, with secrets redacted and no row contents.</p>
+          <p>Row counts are necessary but not sufficient. A count does not notice a truncated text field, a timezone shift or a JSON value that became a string. Fingerprint the data instead:</p>
+          <ul>
+          <li>Convert each source row to the shape it should have in PostgreSQL, and read the imported rows back.</li>
+          <li>Canonicalize both sides the same way: sorted keys, typed values, dates as ISO strings, and a hard failure on anything ambiguous, such as an undefined value, an invalid date or a non-finite number.</li>
+          <li>Hash each row, sort the hashes, and combine them into one versioned fingerprint per table.</li>
+          </ul>
+          <p>When the fingerprints match, you have evidence rather than hope. When one does not, it points at a table, and only that table needs a row-level comparison.</p>
+
+          <h2 id="runtime">Expect raw SQL and concurrency to behave differently</h2>
+          <p>ORM-generated queries usually port cleanly. Raw SQL is where the surprises live. PostgreSQL is stricter about types: a value passed as text, such as an ISO date or an enum name, will not compare against a timestamp or enum column without an explicit cast, and JSON fields need their own operators and casts. Put those casts in one small helper, search the codebase for every raw query, and give each one a test against the new database. Date functions, upsert syntax and case sensitivity differ as well.</p>
+          <p>Concurrency changes in the other direction. SQLite serializes writes, and products that grew on it often carry workarounds for its lock contention, such as a gate that holds background work back while user requests run. In PostgreSQL, background jobs, webhooks and requests genuinely run in parallel. Remove the SQLite-era gates once the cutover is done, keep transactions short by moving side effects after the commit, and make anything that can be retried idempotent, payment and entitlement callbacks first.</p>
+
+          <h2 id="contracts">Protect every client of the API</h2>
+          <p>A game client is usually the strictest consumer of a backend. A Unity build may parse responses with strict, hand-written data classes, and players may keep an old build for weeks. Before the switch, add contract tests that compare the API description with what the backend actually serializes, and run them against the new database. A date that comes back in a different format, or a number that turns into a string, is caught there instead of in a player's bug report.</p>
+
+          <h2 id="cutover">Make the cutover reversible</h2>
+          <p>Automate a readiness check that confirms the schema version, the connection, the fingerprints and the configuration before anyone flips a switch. Then run the cutover as a script, not a memory exercise:</p>
+          <ul>
+          <li>Put the application in maintenance mode and pause background workers.</li>
+          <li>Take the final snapshot, run the import and compare fingerprints.</li>
+          <li>Switch the connection and run smoke tests on the critical flows: sign-in, purchases and the core product actions.</li>
+          <li>Keep health and maintenance-status endpoints outside the maintenance lock, and make sure they do not touch the database while the process is shutting down after a fatal error. Orchestration should neither restart a service that is intentionally in maintenance nor pile onto a database that is already in trouble.</li>
+          <li>Keep the old database read-only and the rollback path documented until the new one has run through a full business cycle, renewals and reports included.</li>
+          </ul>
+          <p>Mark migration-only code as such when you write it, so it can be deleted after the cutover. The migration is finished when the old database boundary is gone from the code and nobody needs to remember that it happened.</p>
+          <div class="article-note"><strong>Need the backend owned as well as the game?</strong><span>I work across Unity clients and TypeScript, Prisma and PostgreSQL backends. See <a href="/capabilities/">capabilities</a>.</span></div>
+        </div>
+      </div>
+    </article>
+    <section class="section section-compact"><div class="container cta-panel"><div><p class="eyebrow">Product backends</p><h2>Outgrowing the database behind your game or app?</h2><p>Describe the current database, the size of the data and what must not break. Repository access is not needed for the first conversation.</p></div><div class="cta-actions"><a class="button button-primary" href="mailto:alessandro.puddu94@gmail.com?subject=Backend%20database%20migration">Email Alessandro</a><a class="button button-light" href="https://calendar.app.google/VTckHGJEZJ2M4pQX7" target="_blank" rel="noopener">Book a 30-minute fit call</a></div></div></section>
+  </main>
+  <footer class="site-footer"><div class="container"><div class="footer-grid"><div class="footer-copy"><a class="brand" href="/"><strong>Solid Code Interactive</strong><span>Unity · XR · Full-Stack Engineering Studio</span></a><p>Independent Unity, VR/XR and full-stack TypeScript engineering studio led by Alessandro Puddu.</p></div><nav class="footer-links" aria-label="Footer navigation"><a href="/work/">Selected work</a><a href="/services/unity-xr-voice-ai/">XR &amp; Voice AI</a><a href="/work-with-me/">Services</a><a href="/capabilities/">Capabilities</a><a href="/insights/">Insights</a><a href="/about/">Studio</a><a href="/contact/">Contact</a><a href="/AlessandroPuddu_CV.pdf">Download CV</a><a href="/it/sviluppatore-unity-freelance/" lang="it">Italiano</a></nav></div><div class="footer-bottom"><span>© 2026 Solid Code Interactive (Solid Code di Alessandro Puddu).</span><span><a href="mailto:alessandro.puddu94@gmail.com">alessandro.puddu94@gmail.com</a></span></div></div></footer>
+  <script src="/assets/js/site.js?v=20261211-17" defer></script>
+</body>
+</html>

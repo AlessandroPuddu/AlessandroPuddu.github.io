@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stylized Rendering on Standalone Quest | Alessandro Puddu</title>
+  <meta name="description" content="How to bring a stylized PC or PC VR Unity project to standalone Quest: a visual contract, a headset pipeline, shader stripping, device-only bugs, passthrough and on-device validation.">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#f8f6f1">
+  <link rel="canonical" href="https://solidcodeinteractive.com/insights/unity-standalone-quest-rendering/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Bringing a Stylized Desktop Unity Project to Standalone Quest">
+  <meta property="og:description" content="How to bring a stylized PC or PC VR Unity project to standalone Quest: a visual contract, a headset pipeline, shader stripping, device-only bugs, passthrough and on-device validation.">
+  <meta property="og:url" content="https://solidcodeinteractive.com/insights/unity-standalone-quest-rendering/">
+  <meta property="og:image" content="https://solidcodeinteractive.com/assets/images/og-engineering.png">
+  <meta property="article:published_time" content="2026-10-13">
+  <meta property="article:author" content="Alessandro Puddu">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/css/site.css?v=20261211-17">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"Article","headline":"Bringing a Stylized Desktop Unity Project to Standalone Quest","description":"How to bring a stylized PC or PC VR Unity project to standalone Quest: a visual contract, a headset pipeline, shader stripping, device-only bugs, passthrough and on-device validation.","image":"https://solidcodeinteractive.com/assets/images/og-engineering.png","datePublished":"2026-10-13","dateModified":"2026-10-13","mainEntityOfPage":"https://solidcodeinteractive.com/insights/unity-standalone-quest-rendering/","author":{"@type":"Person","@id":"https://solidcodeinteractive.com/#person","name":"Alessandro Puddu"}}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header"><div class="container header-inner"><a class="brand" href="/"><strong>Solid Code Interactive</strong><span>Unity · XR · Full-Stack Engineering Studio</span></a><button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-navigation" data-nav-toggle><span aria-hidden="true"></span></button><nav class="site-nav" id="site-navigation" aria-label="Primary navigation" data-site-nav data-open="false"><ul class="nav-links"><li><a href="/work/" data-nav-link>Work</a></li><li><a href="/services/unity-xr-voice-ai/" data-nav-link>XR &amp; Voice AI</a></li><li><a href="/work-with-me/" data-nav-link>Services</a></li><li><a href="/capabilities/" data-nav-link>Capabilities</a></li><li><a href="/insights/" data-nav-link>Insights</a></li><li><a href="/about/" data-nav-link>Studio</a></li></ul><a class="button button-small button-dark" href="/contact/">Book a call</a></nav></div></header>
+  <main id="main-content">
+    <article>
+      <header class="article-header"><div class="container">
+        <nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="/">Home</a></li><li><a href="/insights/">Insights</a></li><li aria-current="page">Standalone Quest rendering</li></ol></nav>
+        <p class="eyebrow">XR performance</p><h1 class="article-title">Bringing a Stylized Desktop Unity Project to Standalone Quest</h1>
+        <p class="lead">A toon-shaded character that looks right on a desktop GPU can be too expensive, or simply wrong, on a standalone headset. Bringing it over means deciding what the look actually is, giving the headset its own path to it, and hunting down the problems that only exist on the device.</p>
+        <div class="article-meta"><span>By Alessandro Puddu</span><time datetime="2026-10-13">13 October 2026</time><span>5 min read</span></div>
+      </div></header>
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Article contents"><strong>In this article</strong><ol><li><a href="#contract">Decide what the look actually is</a></li><li><a href="#pipeline">Give the headset its own pipeline</a></li><li><a href="#device">Expect problems that only exist on the device</a></li><li><a href="#passthrough">Plan passthrough as a rendering mode</a></li><li><a href="#validation">Validate on the headset, against a budget</a></li></ol></aside>
+        <div class="article-body">
+          <div class="article-note"><strong>Engineering patterns, not a client case study.</strong><span>Examples are generic. No client code, private project details or identifiable results are reproduced.</span></div>
+          <h2 id="contract">Decide what the look actually is</h2>
+          <p>Before optimizing anything, agree with the art direction on which features carry the identity of the product and which are polish. For stylized characters, outlines, the shadow style, face lighting and hair highlights are usually identity. Screen-space ambient occlusion, heavy post-processing and high-resolution shadow maps are usually polish.</p>
+          <p>That agreement becomes a visual contract for a lighter material tier on the headset: it keeps the identity features and drops the rest on purpose. Make the contract checkable. If the desktop shadow style has a midpoint, a softness and a tint, the headset tier should expose the same values and use the same numbers, and a side-by-side capture of each character should match on the features the contract names. Without that, every removal becomes a debate, and the headset build drifts in ways nobody chose.</p>
+          <p>Layered characters deserve a line in the contract. Skin that pokes through clothing during animation is often hidden by cutting skin away under garments, which leaves visible holes wherever a strap or a jacket edge stands off the body. Pushing covered skin slightly back in depth, in the color and outline passes only, hides poke-through without removing any skin. Whatever technique the desktop shader uses, the light tier needs the same one, or the two platforms show different bodies.</p>
+
+          <h2 id="pipeline">Give the headset its own pipeline</h2>
+          <p>One render pipeline configuration rarely fits both a desktop GPU and a mobile chipset drawing two eyes at a high refresh rate. Give the headset its own quality level, pipeline asset and renderer, and audit them as a set: every renderer feature the headset needs must be in its asset. On one project the pass that drew the VR interface existed only in the desktop pipeline, so menus vanished on the device while every Editor test passed.</p>
+          <p>Desktop-only rendering should be excluded from the headset build, not merely disabled at runtime. When every production material has a light counterpart, a build-time shader stripper can drop all variants of the full desktop shaders for the headset target, which shortens builds and keeps those variants out of the package. Strip unused keywords from the light shaders as well, and keep custom shaders compatible with the SRP Batcher so draw calls stay manageable.</p>
+          <p>A light shader that shares code with the full one has its own trap. If the shared code reads a property the light shader never declares, the value reads as zero on the device, which can silently switch off a feature such as the shadow color, and the undeclared property also takes the shader out of the SRP Batcher. Declare every property the shared code uses, in both shaders.</p>
+
+          <h2 id="device">Expect problems that only exist on the device</h2>
+          <p>Some issues never appear in the Editor or over a PC link. These are the ones I check first on a new port, each seen on a real project:</p>
+          <ul>
+          <li><strong>Magenta UI materials on the headset only.</strong> With Vulkan display pre-rotation enabled, one Unity 6 version failed to compile UI Shader Graphs for Vulkan, so those materials fell back to magenta. On a headset the XR compositor presents the frames, so turning off <em>Apply display rotation during rendering</em> fixed it at no cost.</li>
+          <li><strong>Camera stacking with MSAA.</strong> A separate UI camera stacked on the main camera pushes URP onto an intermediate render target, and with MSAA on, the Vulkan XR path adds a resolve. The stable configuration on that project was single-sample on the headset, applied before the first scene loads so no frame renders with the desktop setting.</li>
+          <li><strong>A transition fade that stays black.</strong> A fade overlay that waited on two pieces of state, initialized in a different order on the device, could leave the view black. Owning the fade from the XR camera and driving it from one state removed the race.</li>
+          <li><strong>Third-party passes that are not ready for XR.</strong> A stylized post-processing pass needed rework before it rendered correctly in XR with Render Graph on the headset, and the interface had to be kept out of bloom.</li>
+          </ul>
+          <p>Treat platform settings as part of the code: change them in small, versioned steps, and record the symptom next to the setting that fixed it. The next Unity or package upgrade may change the behavior again, and that note is what tells the next engineer whether the setting is still needed.</p>
+
+          <h2 id="passthrough">Plan passthrough as a rendering mode</h2>
+          <p>Mixed reality passthrough is not a toggle on top of an existing scene. The camera must clear to a transparent background, post-processing must preserve alpha, which in URP means enabling alpha processing in the pipeline asset, and anything that renders a skybox or a full-screen effect can hide the real world.</p>
+          <p>Scene transitions are the common failure point. With Meta's OpenXR support, the camera subsystem creates the passthrough composition layer as a GameObject in the active scene when it starts. A scene loaded in Single mode destroys that object while the persistent rig's camera keeps running, and passthrough turns into a black void. Restarting the camera manager after the new scene is active, behind the transition fade, makes the provider create a fresh layer in the new scene.</p>
+          <p>Give passthrough a single owner that applies the camera and environment state whenever a scene or setting changes, and test every transition explicitly rather than only the scene you started in.</p>
+
+          <h2 id="validation">Validate on the headset, against a budget</h2>
+          <p>Set a frame-time budget for the target refresh rate, about 13.9 ms at 72 Hz and 11.1 ms at 90 Hz, and measure on the device with the profiling tools for that platform. A small overlay compiled only into development builds, showing main-thread, render-thread and GPU time against the budget together with dropped frames and memory, makes regressions visible during every play test instead of only during profiling sessions. Useful checks before a headset release include:</p>
+          <ul>
+          <li>The identity features from the visual contract are present and match desktop.</li>
+          <li>The build contains no desktop-only shaders, renderer features or development tools.</li>
+          <li>Cold start, scene transitions and resume from sleep produce no black frames.</li>
+          <li>Passthrough survives every scene change and settings toggle.</li>
+          <li>Interface, rays and poke indicators render correctly in both eyes and stay above panels.</li>
+          <li>Performance holds in the heaviest scene, not only in the menu.</li>
+          </ul>
+          <p>Meta's <a href="https://developers.meta.com/horizon/documentation/unity/unity-perf/">Unity performance guidance</a> is a good starting point; verify it against the exact Unity, URP and OpenXR versions you ship.</p>
+          <div class="article-note"><strong>Planning a headset port?</strong><span>An <a href="/work-with-me/#delivery">end-to-end engagement</a> can own a defined port, from the visual contract to a validated headset build.</span></div>
+        </div>
+      </div>
+    </article>
+    <section class="section section-compact"><div class="container cta-panel"><div><p class="eyebrow">PC to standalone</p><h2>Want your PC or PC VR game running on standalone Quest?</h2><p>Send the current build target, the look that must survive and where frame time goes today. A port can start with a short technical assessment.</p></div><div class="cta-actions"><a class="button button-primary" href="mailto:alessandro.puddu94@gmail.com?subject=Standalone%20Quest%20port">Email Alessandro</a><a class="button button-light" href="https://calendar.app.google/VTckHGJEZJ2M4pQX7" target="_blank" rel="noopener">Book a 30-minute fit call</a></div></div></section>
+  </main>
+  <footer class="site-footer"><div class="container"><div class="footer-grid"><div class="footer-copy"><a class="brand" href="/"><strong>Solid Code Interactive</strong><span>Unity · XR · Full-Stack Engineering Studio</span></a><p>Independent Unity, VR/XR and full-stack TypeScript engineering studio led by Alessandro Puddu.</p></div><nav class="footer-links" aria-label="Footer navigation"><a href="/work/">Selected work</a><a href="/services/unity-xr-voice-ai/">XR &amp; Voice AI</a><a href="/work-with-me/">Services</a><a href="/capabilities/">Capabilities</a><a href="/insights/">Insights</a><a href="/about/">Studio</a><a href="/contact/">Contact</a><a href="/AlessandroPuddu_CV.pdf">Download CV</a><a href="/it/sviluppatore-unity-freelance/" lang="it">Italiano</a></nav></div><div class="footer-bottom"><span>© 2026 Solid Code Interactive (Solid Code di Alessandro Puddu).</span><span><a href="mailto:alessandro.puddu94@gmail.com">alessandro.puddu94@gmail.com</a></span></div></div></footer>
+  <script src="/assets/js/site.js?v=20261211-17" defer></script>
+</body>
+</html>

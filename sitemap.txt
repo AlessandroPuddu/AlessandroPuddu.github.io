@@ -16,3 +16,11 @@ https://solidcodeinteractive.com/insights/unity-webgl-vr-porting/
 https://solidcodeinteractive.com/it/sviluppatore-unity-freelance/
 https://solidcodeinteractive.com/insights/unity-llm-speech-integration/
 https://solidcodeinteractive.com/insights/coding-agents-unity-engineering/
+https://solidcodeinteractive.com/insights/unity-standalone-quest-rendering/
+https://solidcodeinteractive.com/insights/game-backend-idempotent-writes/
+https://solidcodeinteractive.com/insights/unity-world-space-ui-toolkit/
+https://solidcodeinteractive.com/insights/unity-webgl-streaming-voice/
+https://solidcodeinteractive.com/insights/llm-characters-capability-contracts/
+https://solidcodeinteractive.com/insights/sqlite-to-postgresql-cutover/
+https://solidcodeinteractive.com/insights/adding-multiplayer-single-player-unity/
+https://solidcodeinteractive.com/services/unity-xr-voice-ai/

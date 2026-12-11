@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Idempotent Writes for Game Backends | Alessandro Puddu</title>
+  <meta name="description" content="How to keep scores, match results, rewards and purchases correct when replies get lost and requests repeat: client request queues, durable resends, idempotent server writes and webhook deduplication.">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#f8f6f1">
+  <link rel="canonical" href="https://solidcodeinteractive.com/insights/game-backend-idempotent-writes/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Lost Replies and Double Saves: Making Game Backend Writes Idempotent">
+  <meta property="og:description" content="How to keep scores, match results, rewards and purchases correct when replies get lost and requests repeat: client request queues, durable resends, idempotent server writes and webhook deduplication.">
+  <meta property="og:url" content="https://solidcodeinteractive.com/insights/game-backend-idempotent-writes/">
+  <meta property="og:image" content="https://solidcodeinteractive.com/assets/images/og-engineering.png">
+  <meta property="article:published_time" content="2026-10-13">
+  <meta property="article:author" content="Alessandro Puddu">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/css/site.css?v=20261211-17">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"Article","headline":"Lost Replies and Double Saves: Making Game Backend Writes Idempotent","description":"How to keep scores, match results, rewards and purchases correct when replies get lost and requests repeat: client request queues, durable resends, idempotent server writes and webhook deduplication.","image":"https://solidcodeinteractive.com/assets/images/og-engineering.png","datePublished":"2026-10-13","dateModified":"2026-10-13","mainEntityOfPage":"https://solidcodeinteractive.com/insights/game-backend-idempotent-writes/","author":{"@type":"Person","@id":"https://solidcodeinteractive.com/#person","name":"Alessandro Puddu"}}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header"><div class="container header-inner"><a class="brand" href="/"><strong>Solid Code Interactive</strong><span>Unity · XR · Full-Stack Engineering Studio</span></a><button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-navigation" data-nav-toggle><span aria-hidden="true"></span></button><nav class="site-nav" id="site-navigation" aria-label="Primary navigation" data-site-nav data-open="false"><ul class="nav-links"><li><a href="/work/" data-nav-link>Work</a></li><li><a href="/services/unity-xr-voice-ai/" data-nav-link>XR &amp; Voice AI</a></li><li><a href="/work-with-me/" data-nav-link>Services</a></li><li><a href="/capabilities/" data-nav-link>Capabilities</a></li><li><a href="/insights/" data-nav-link>Insights</a></li><li><a href="/about/" data-nav-link>Studio</a></li></ul><a class="button button-small button-dark" href="/contact/">Book a call</a></nav></div></header>
+  <main id="main-content">
+    <article>
+      <header class="article-header"><div class="container">
+        <nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="/">Home</a></li><li><a href="/insights/">Insights</a></li><li aria-current="page">Idempotent game backends</li></ol></nav>
+        <p class="eyebrow">Game backends</p><h1 class="article-title">Lost Replies and Double Saves: Making Game Backend Writes Idempotent</h1>
+        <p class="lead">Every connected game eventually sends the same result twice, or never hears back about it. Scores, match results, rewards and purchases stay correct only when both the client and the server are designed for it.</p>
+        <div class="article-meta"><span>By Alessandro Puddu</span><time datetime="2026-10-13">13 October 2026</time><span>5 min read</span></div>
+      </div></header>
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Article contents"><strong>In this article</strong><ol><li><a href="#failures">Assume every request can be lost, repeated or late</a></li><li><a href="#client">Correlate every request with exactly one reply</a></li><li><a href="#outbox">Send results from an owner that outlives the screen</a></li><li><a href="#server">Make every write safe to repeat on the server</a></li><li><a href="#payments">Payments and memberships are the same problem, with money</a></li><li><a href="#tests">Test the failures, not just the happy path</a></li></ol></aside>
+        <div class="article-body">
+          <div class="article-note"><strong>Engineering patterns, not a client case study.</strong><span>Examples are generic. No client code, private project details or identifiable results are reproduced.</span></div>
+          <h2 id="failures">Assume every request can be lost, repeated or late</h2>
+          <p>A write between a game and its backend can fail in three ways that look the same from the client. The request never arrived. The server saved it but the reply was lost. Or the request arrived twice, because the client retried, the player clicked twice or a provider resent its callback. A fourth case hides behind them: a reply that arrives after the screen that asked for it has gone.</p>
+          <p>The goal is simple to state. Any write can be sent again without changing the outcome, and every request ends in exactly one result on the client, even when that result is a timeout. Most of the work is making both halves of that sentence true.</p>
+
+          <h2 id="client">Correlate every request with exactly one reply</h2>
+          <p>If your protocol carries request ids, use them. Many game backends built on socket events do not: a request event is answered by a matching reply event with no id. Storing one callback per event then breaks the moment two requests overlap, for example two quick clicks on different items, and the second reply can reach the wrong screen. Queue requests per event instead, send the next one only when the previous reply has arrived, and fail each request with an explicit result when its reply takes longer than a timeout, when the socket disconnects or when it was never connected. Callers then handle a missing reply on purpose instead of waiting forever.</p>
+          <p>The dispatcher needs protecting too. If replies are marshaled to the main thread and run in one loop per frame, an exception in one handler can drop every action queued behind it. Run each through a wrapper that logs and continues. Read the server's actual refusal format: a backend that refuses a login with a success status and a reason, and never sends the error block the client checks for, leaves players stuck on a splash screen with no message. Finally, close the socket deliberately when the game quits, so the server does not keep a session or a match open until its ping timeout.</p>
+
+          <h2 id="outbox">Send results from an owner that outlives the screen</h2>
+          <p>Results are often sent from the scene that produced them, at the moment that scene is being unloaded. Move reporting to an object that persists across scenes and keep an outbox of writes the server has not acknowledged. While the backend is unreachable, hold them. When the connection and the login come back, resend everything that was not answered, including the request whose reply was lost, because from the client's side it is impossible to tell which of the two happened.</p>
+          <p>Two rules keep the outbox honest. Retry only the server's transient errors; a request the server rejected for a reason will be rejected again. And skip, with a warning, any write that depends on something the server never confirmed, such as a match whose start reply never came, instead of throwing in the middle of the results flow.</p>
+
+          <h2 id="server">Make every write safe to repeat on the server</h2>
+          <p>Resending is only safe if the server recognizes a repeat. The techniques are well known; the discipline is applying them to every write:</p>
+          <ul>
+          <li><strong>Natural keys.</strong> A score for the same match, player and values is stored once, and a repeat answers with the first answer, including whether it beat the record, so the client shows the same result either way.</li>
+          <li><strong>Idempotency keys.</strong> Where no natural key exists, the client sends a key, or the server derives a deterministic one from the event, and stores it with the effect.</li>
+          <li><strong>One transaction for a result and everything derived from it.</strong> Results, statistics and the session's closing state commit together or not at all, with the session row locked for the duration. A repeated post finds the results already in and returns the stored standings.</li>
+          <li><strong>States that only move forward.</strong> A session that has started cannot be marked as not started; reject the step backwards with a conflict instead of silently overwriting it. Closing something already closed does nothing.</li>
+          <li><strong>Validation before the first write.</strong> Duplicate positions or impossible values fail with a clear error before anything is stored.</li>
+          <li><strong>The database's clock.</strong> Times recorded inside the transaction come from the database, not from whichever server instance handled the request.</li>
+          </ul>
+          <p>Watch for database behavior that quietly breaks the all-or-nothing promise. In MySQL and MariaDB, schema statements commit implicitly, so creating a table inside a transaction, such as a per-day statistics table, commits everything written before it. Create those tables before the transaction opens. And answer every request, failures included: a gateway that swallows a failed save leaves the client waiting for a timeout instead of handling the error.</p>
+
+          <h2 id="payments">Payments and memberships are the same problem, with money</h2>
+          <p>Payment providers and membership platforms deliver callbacks at least once, sometimes late and sometimes out of order. Deduplicate on the provider's transaction id before any other lookup, and treat a renewal differently from a first checkout, so a rebill can never create a second subscription. Grant access from a projection of the provider's current state rather than from the last event you happened to process, reconcile that projection with the provider on a schedule, and keep audit-and-repair tools for support, because some cases will always need a human.</p>
+          <p>Credits, quotas and currencies benefit from a ledger: every change is an entry with a deterministic event key, so replaying a callback or a reset adds nothing. The same rules apply with higher stakes in an in-game store, in tournament prizes, or in a casino-style wallet, where every bet and payout must be applied exactly once.</p>
+
+          <h2 id="tests">Test the failures, not just the happy path</h2>
+          <ul>
+          <li>Lose every reply from the start of a session, then let them through.</li>
+          <li>Drop the connection twice in the middle of a match.</li>
+          <li>Finish a match while the backend is down, then bring it back.</li>
+          <li>Send the same result, purchase callback and renewal twice, and out of order.</li>
+          <li>Fire two overlapping requests from the interface and check that each screen gets its own reply.</li>
+          <li>Run the end-to-end suite against a database built by the real migrations, so the tests see the schema production has.</li>
+          </ul>
+          <p>None of this is exotic. It is the difference between a backend that works in a demo and one that still agrees with your players' memory of what happened after a bad night of network traffic.</p>
+          <div class="article-note"><strong>Need someone to own both sides of the connection?</strong><span>I work on the Unity client and on the TypeScript backend behind it. See <a href="/capabilities/">capabilities</a> and <a href="/work-with-me/">ways to work together</a>.</span></div>
+        </div>
+      </div>
+    </article>
+    <section class="section section-compact"><div class="container cta-panel"><div><p class="eyebrow">Client to database</p><h2>Losing scores, doubling rewards or chasing payment callbacks?</h2><p>Describe the flow that goes wrong and how players notice it. Logs help; code access can wait.</p></div><div class="cta-actions"><a class="button button-primary" href="mailto:alessandro.puddu94@gmail.com?subject=Game%20backend%20reliability">Email Alessandro</a><a class="button button-light" href="https://calendar.app.google/VTckHGJEZJ2M4pQX7" target="_blank" rel="noopener">Book a 30-minute fit call</a></div></div></section>
+  </main>
+  <footer class="site-footer"><div class="container"><div class="footer-grid"><div class="footer-copy"><a class="brand" href="/"><strong>Solid Code Interactive</strong><span>Unity · XR · Full-Stack Engineering Studio</span></a><p>Independent Unity, VR/XR and full-stack TypeScript engineering studio led by Alessandro Puddu.</p></div><nav class="footer-links" aria-label="Footer navigation"><a href="/work/">Selected work</a><a href="/services/unity-xr-voice-ai/">XR &amp; Voice AI</a><a href="/work-with-me/">Services</a><a href="/capabilities/">Capabilities</a><a href="/insights/">Insights</a><a href="/about/">Studio</a><a href="/contact/">Contact</a><a href="/AlessandroPuddu_CV.pdf">Download CV</a><a href="/it/sviluppatore-unity-freelance/" lang="it">Italiano</a></nav></div><div class="footer-bottom"><span>© 2026 Solid Code Interactive (Solid Code di Alessandro Puddu).</span><span><a href="mailto:alessandro.puddu94@gmail.com">alessandro.puddu94@gmail.com</a></span></div></div></footer>
+  <script src="/assets/js/site.js?v=20261211-17" defer></script>
+</body>
+</html>

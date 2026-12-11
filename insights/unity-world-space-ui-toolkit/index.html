@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>World-Space and VR UI with UI Toolkit | Alessandro Puddu</title>
+  <meta name="description" content="How to migrate world-space and VR interfaces to UI Toolkit: one-to-one placement, rebuild-safe panels, one input owner, explicit draw order, fonts that never lose glyphs and angular sizing.">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#f8f6f1">
+  <link rel="canonical" href="https://solidcodeinteractive.com/insights/unity-world-space-ui-toolkit/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Moving World-Space and VR UI to UI Toolkit in Unity 6">
+  <meta property="og:description" content="How to migrate world-space and VR interfaces to UI Toolkit: one-to-one placement, rebuild-safe panels, one input owner, explicit draw order, fonts that never lose glyphs and angular sizing.">
+  <meta property="og:url" content="https://solidcodeinteractive.com/insights/unity-world-space-ui-toolkit/">
+  <meta property="og:image" content="https://solidcodeinteractive.com/assets/images/og-engineering.png">
+  <meta property="article:published_time" content="2026-10-13">
+  <meta property="article:author" content="Alessandro Puddu">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/css/site.css?v=20261211-17">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"Article","headline":"Moving World-Space and VR UI to UI Toolkit in Unity 6","description":"How to migrate world-space and VR interfaces to UI Toolkit: one-to-one placement, rebuild-safe panels, one input owner, explicit draw order, fonts that never lose glyphs and angular sizing.","image":"https://solidcodeinteractive.com/assets/images/og-engineering.png","datePublished":"2026-10-13","dateModified":"2026-10-13","mainEntityOfPage":"https://solidcodeinteractive.com/insights/unity-world-space-ui-toolkit/","author":{"@type":"Person","@id":"https://solidcodeinteractive.com/#person","name":"Alessandro Puddu"}}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header"><div class="container header-inner"><a class="brand" href="/"><strong>Solid Code Interactive</strong><span>Unity · XR · Full-Stack Engineering Studio</span></a><button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-navigation" data-nav-toggle><span aria-hidden="true"></span></button><nav class="site-nav" id="site-navigation" aria-label="Primary navigation" data-site-nav data-open="false"><ul class="nav-links"><li><a href="/work/" data-nav-link>Work</a></li><li><a href="/services/unity-xr-voice-ai/" data-nav-link>XR &amp; Voice AI</a></li><li><a href="/work-with-me/" data-nav-link>Services</a></li><li><a href="/capabilities/" data-nav-link>Capabilities</a></li><li><a href="/insights/" data-nav-link>Insights</a></li><li><a href="/about/" data-nav-link>Studio</a></li></ul><a class="button button-small button-dark" href="/contact/">Book a call</a></nav></div></header>
+  <main id="main-content">
+    <article>
+      <header class="article-header"><div class="container">
+        <nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="/">Home</a></li><li><a href="/insights/">Insights</a></li><li aria-current="page">World-space UI Toolkit</li></ol></nav>
+        <p class="eyebrow">XR interface architecture</p><h1 class="article-title">Moving World-Space and VR UI to UI Toolkit in Unity 6</h1>
+        <p class="lead">Native world-space panels remove a layer of render-texture workarounds, but they do not migrate your assumptions. Panels get rebuilt, pointers get stuck, overlays change order and glyphs go missing unless the architecture expects it.</p>
+        <div class="article-meta"><span>By Alessandro Puddu</span><time datetime="2026-10-13">13 October 2026</time><span>8 min read</span></div>
+      </div></header>
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Article contents"><strong>In this article</strong><ol><li><a href="#inventory">Write down what the old UI was really doing</a></li><li><a href="#rebuild">Treat a rebuild as normal, not as an error</a></li><li><a href="#input">Give world UI input one owner</a></li><li><a href="#visibility">Make visibility and draw order explicit</a></li><li><a href="#fonts">Plan fonts so glyphs never go missing</a></li><li><a href="#headset">Size and color for the headset, not the design file</a></li><li><a href="#parity">Migrate panel by panel, prove parity, then delete</a></li></ol></aside>
+        <div class="article-body">
+          <div class="article-note"><strong>Engineering patterns, not a client case study.</strong><span>Examples are generic. No client code, private project details or identifiable results are reproduced.</span></div>
+          <h2 id="inventory">Write down what the old UI was really doing</h2>
+          <p>Before Unity 6.2 added world-space rendering to UI Toolkit, VR projects that wanted UI Toolkit usually drew each document into a render texture and showed it on a quad. That setup quietly did more than display pixels. The quad's material decided draw order, sometimes with depth testing turned off so a HUD stayed on top. Activating and deactivating the quad was how panels were hidden. A collider on the quad was what the controller ray hit, and every document had a pixels-per-unit scale that its layout was built around.</p>
+          <p>List those responsibilities for every surface before converting anything, because each one needs a native replacement. Then keep the first conversion boring: give each panel the size the old document had at its old density, choose the pivot so the old quad's origin stays the panel's origin, and put the new panel on the same GameObject as the quad it replaces. Scene overrides and the code that already moves those objects keep working, and you can measure the result instead of judging it by eye. A one-to-one placement check across every scene and prefab is a cheap way to prove that the migration changed the technology and not the layout.</p>
+          <div class="article-note"><strong>One panel setting per density</strong><span>If the old documents used several pixels-per-unit values, create one world-space Panel Settings asset per value. Panel sizes stay one-to-one without compensating through transform scale, which would also scale colliders and interaction distances.</span></div>
+
+          <h2 id="rebuild">Treat a rebuild as normal, not as an error</h2>
+          <p>A UI Toolkit visual tree can be thrown away and built again while the game runs. Re-enabling a document's GameObject rebuilds its tree, so a label cached at startup now points at an element nobody draws. In the Editor, reimporting an asset a panel uses, such as a font atlas that was written to during Play Mode, rebuilds every panel that uses it. The symptoms are confusing: empty labels, a START button that disappears, a control that stops responding after the first scene change.</p>
+          <p>Give every panel controller one contract. Bind to the tree each time it attaches, record any state other components set on the panel, and draw that state again at every bind instead of applying it once. Before reading a new tree, drop the old element references and their subscriptions; touching elements of a released tree throws, and the panel stays dead. Hide panels through their display style rather than by deactivating GameObjects, so hiding does not trigger a rebuild in the first place.</p>
+          <p>Initialization also needs a fence. When a panel initializes from a reload callback, it runs inside UI Toolkit's own panel update, and an exception there can stop the remaining panels from attaching. Catch it per controller, log it with the controller as context, and leave only that panel uninitialized. The quickest test for all of this is to force a rebuild while a panel shows live data: a rebuild-safe panel comes back identical.</p>
+
+          <h2 id="input">Give world UI input one owner</h2>
+          <p>In VR a panel is not only drawn: it is pointed at, poked and grabbed. Event systems, input modules, raycasters and panel input configuration often end up authored once per scene, each with slightly different interaction layers. Put a single stack on a persistent root that outlives every scene, with the union of the layers the panels use, and create it on demand when a scene is opened directly in the Editor. Gameplay code that needs the same actions should read the project-wide action asset the UI module uses, so the two never disagree.</p>
+          <p>Pointer state needs a release path for every teardown order. If a panel's document detaches while a ray is still over it, the pointer's exit can be lost, and the input system keeps querying a renderer that no longer exists, often throwing every frame. Release the interactable when the document root receives <code>DetachFromPanelEvent</code>, which arrives while the event handlers can still be resolved, whether a scene unload or a menu hide came first. If that release works around a vendor package, say so in the code and note the condition for deleting it.</p>
+          <p>Users judge responsiveness by whether they can see where they are pointing. Controller rays, poke tips and poke rings should render on a layer drawn after the panels, or the ray vanishes at a card's edge instead of reaching its button. Feedback has a trap too: in Unity 6 a <code>ClickEvent</code> arrives for any pointer down and up pair on an element, so play click sounds and haptics only for real controls and for elements you explicitly mark as clickable.</p>
+
+          <h2 id="visibility">Make visibility and draw order explicit</h2>
+          <p>Panels usually stay attached while hidden so that every controller initializes at load, which turns hiding into a style change instead of a deactivation. That creates a second visibility layer next to the group hides the game already had, such as a shortcut that hides the whole HUD by switching renderers off. Mixed carelessly, they produce a panel that is invisible yet clickable, or one that hid itself and comes back when its group is shown again. Route both through one API on a shared panel base, let a group hide skip panels that are already hidden, and never let a group show override a panel's own decision.</p>
+          <p>Draw order changes too. Legacy overlay materials often encoded a different render state per surface: the HUD and labels before ordinary transparents, some menu buttons among them, a message box after everything. One overlay pass for all of them is not equivalent, and it lets transparent UI behind a dialog draw over it. Write down each surface's old order, recreate it with dedicated layers and render passes, and check it in the headset or a simulator. Loading screens are where mistakes show: a HUD floating around the loading view usually means a layer is missing from a camera mask.</p>
+
+          <h2 id="fonts">Plan fonts so glyphs never go missing</h2>
+          <p>Text is where world-space UI quietly fails. Dynamic font assets add glyphs to their atlas at runtime; in the Editor that writes to the font asset, shows up as a change in version control and can rebuild every panel that uses it. Fully static atlases are predictable but break the moment a player name contains a character nobody baked.</p>
+          <p>The right setup depends on the text generator you ship:</p>
+          <ul>
+          <li><strong>Standard text generator:</strong> static atlases for the character set you know you need, for example Basic Latin, Latin-1, Latin Extended-A, typographic punctuation and currency signs, plus a dynamic fallback that stays empty until a rare character appears and is cleared in builds.</li>
+          <li><strong>Advanced Text Generator:</strong> it supports only dynamic font assets. Subset the font file to the characters the UI needs, start from an empty atlas, clear dynamic data on build so glyphs drawn in the Editor never ship, and add a dynamic OS font fallback for anything outside the subset.</li>
+          </ul>
+          <p>Either way, let condensed and display faces spill into additional atlas textures. A condensed face can fill a single 1024-pixel atlas after about a hundred glyphs, and every glyph after that renders blank: on one project “finished” read “nished” because the ligature never made it into the atlas. Test with accented letters, the euro and trademark signs and the longest player name you allow.</p>
+
+          <h2 id="headset">Size and color for the headset, not the design file</h2>
+          <p>Screen designs are measured in pixels; a headset view is measured in degrees. Calibrate a reading window, the horizontal and vertical field the interface may occupy and how far above or below the horizon it is centered, from a placement the team approved inside the headset. Then position and size panels in degrees within that window. Panels stay readable, no edge runs out of view, and design changes translate into predictable moves instead of trial and error.</p>
+          <p>Color needs the same skepticism. In a project that renders in linear color space, semi-transparent tints blend far lighter than their values read in a design tool, so a highlighted row can almost disappear against a bright sky. Use opaque colors behind small type and check them in the headset. Verify clipping in world space too: on one Unity 6 version a rounded overflow mask did not clip on world-space panels, and a round gauge showed as a rectangle until its fill moved into a UI shader. Dropdown lists open at the panel root, so theme style sheets have to apply at panel level or open lists ignore your theme.</p>
+
+          <h2 id="parity">Migrate panel by panel, prove parity, then delete</h2>
+          <p>A big-bang UI rewrite stalls feature work and hides regressions. Migrating one panel at a time behind a shared base keeps the product shippable. Use the migration to remove duplication you no longer need: interactive panels become instances of one prefab that holds the renderer, collider, interactable, visual feedback and sounds once; repeated head-locked views share one placement parent instead of five copies of the same follow component; menu panels stop finding each other through static singletons and polling, and receive authored references and events instead, initializing on whichever arrives last, the bind or the data.</p>
+          <p>Delete the old renderers, baked render textures, quad meshes and template materials once nothing references them, and check every scene, prefab and asset folder before you do. Two systems left side by side drift apart quickly. Useful acceptance checks for each migrated panel include:</p>
+          <ul>
+          <li>Forcing a rebuild while the panel shows live data leaves it identical.</li>
+          <li>Closing a panel or unloading its scene mid-interaction releases every pointer and hover state.</li>
+          <li>Rays and poke indicators stay visible over every panel.</li>
+          <li>A group hide and show leaves panels that hid themselves hidden.</li>
+          <li>Characters outside the main set render through a fallback instead of disappearing.</li>
+          <li>Overlays keep their intended order in the headset, including over loading screens.</li>
+          <li>Opening and closing the panel repeatedly adds no duplicate callbacks or sounds.</li>
+          </ul>
+          <p>Check the <a href="https://docs.unity3d.com/Manual/UIElements.html">UI Toolkit manual</a> for the exact Unity version you ship; world-space support has changed across Unity 6 releases, and an Editor test does not prove the device build.</p>
+          <div class="article-note"><strong>Building device-rich Unity interfaces?</strong><span>My <a href="/capabilities/">capability map</a> covers UI Toolkit, XR interaction, input and the runtime architecture that connects them.</span></div>
+        </div>
+      </div>
+    </article>
+    <section class="section section-compact"><div class="container cta-panel"><div><p class="eyebrow">From engineering notes to delivery</p><h2>Moving a VR or world-space interface to UI Toolkit?</h2><p>Tell me which Unity version you ship and which panels worry you most. A complete specification is optional.</p></div><div class="cta-actions"><a class="button button-primary" href="mailto:alessandro.puddu94@gmail.com?subject=World-space%20UI%20Toolkit%20migration">Email Alessandro</a><a class="button button-light" href="https://calendar.app.google/VTckHGJEZJ2M4pQX7" target="_blank" rel="noopener">Book a 30-minute fit call</a></div></div></section>
+  </main>
+  <footer class="site-footer"><div class="container"><div class="footer-grid"><div class="footer-copy"><a class="brand" href="/"><strong>Solid Code Interactive</strong><span>Unity · XR · Full-Stack Engineering Studio</span></a><p>Independent Unity, VR/XR and full-stack TypeScript engineering studio led by Alessandro Puddu.</p></div><nav class="footer-links" aria-label="Footer navigation"><a href="/work/">Selected work</a><a href="/services/unity-xr-voice-ai/">XR &amp; Voice AI</a><a href="/work-with-me/">Services</a><a href="/capabilities/">Capabilities</a><a href="/insights/">Insights</a><a href="/about/">Studio</a><a href="/contact/">Contact</a><a href="/AlessandroPuddu_CV.pdf">Download CV</a><a href="/it/sviluppatore-unity-freelance/" lang="it">Italiano</a></nav></div><div class="footer-bottom"><span>© 2026 Solid Code Interactive (Solid Code di Alessandro Puddu).</span><span><a href="mailto:alessandro.puddu94@gmail.com">alessandro.puddu94@gmail.com</a></span></div></div></footer>
+  <script src="/assets/js/site.js?v=20261211-17" defer></script>
+</body>
+</html>

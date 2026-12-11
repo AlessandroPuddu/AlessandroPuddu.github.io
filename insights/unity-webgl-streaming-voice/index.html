@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Streaming AI Voice in Unity WebGL | Alessandro Puddu</title>
+  <meta name="description" content="How to stream TTS voice, capture speech and keep lip sync working in a Unity WebGL build: chunked audio clips, a browser WebSocket bridge, browser speech recognition and text paced to the voice.">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#f8f6f1">
+  <link rel="canonical" href="https://solidcodeinteractive.com/insights/unity-webgl-streaming-voice/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Streaming AI Voice in a Unity WebGL Build: What Breaks and What Works">
+  <meta property="og:description" content="How to stream TTS voice, capture speech and keep lip sync working in a Unity WebGL build: chunked audio clips, a browser WebSocket bridge, browser speech recognition and text paced to the voice.">
+  <meta property="og:url" content="https://solidcodeinteractive.com/insights/unity-webgl-streaming-voice/">
+  <meta property="og:image" content="https://solidcodeinteractive.com/assets/images/og-engineering.png">
+  <meta property="article:published_time" content="2026-10-13">
+  <meta property="article:author" content="Alessandro Puddu">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/css/site.css?v=20261211-17">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"Article","headline":"Streaming AI Voice in a Unity WebGL Build: What Breaks and What Works","description":"How to stream TTS voice, capture speech and keep lip sync working in a Unity WebGL build: chunked audio clips, a browser WebSocket bridge, browser speech recognition and text paced to the voice.","image":"https://solidcodeinteractive.com/assets/images/og-engineering.png","datePublished":"2026-10-13","dateModified":"2026-10-13","mainEntityOfPage":"https://solidcodeinteractive.com/insights/unity-webgl-streaming-voice/","author":{"@type":"Person","@id":"https://solidcodeinteractive.com/#person","name":"Alessandro Puddu"}}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header"><div class="container header-inner"><a class="brand" href="/"><strong>Solid Code Interactive</strong><span>Unity · XR · Full-Stack Engineering Studio</span></a><button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-navigation" data-nav-toggle><span aria-hidden="true"></span></button><nav class="site-nav" id="site-navigation" aria-label="Primary navigation" data-site-nav data-open="false"><ul class="nav-links"><li><a href="/work/" data-nav-link>Work</a></li><li><a href="/services/unity-xr-voice-ai/" data-nav-link>XR &amp; Voice AI</a></li><li><a href="/work-with-me/" data-nav-link>Services</a></li><li><a href="/capabilities/" data-nav-link>Capabilities</a></li><li><a href="/insights/" data-nav-link>Insights</a></li><li><a href="/about/" data-nav-link>Studio</a></li></ul><a class="button button-small button-dark" href="/contact/">Book a call</a></nav></div></header>
+  <main id="main-content">
+    <article>
+      <header class="article-header"><div class="container">
+        <nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="/">Home</a></li><li><a href="/insights/">Insights</a></li><li aria-current="page">WebGL streaming voice</li></ol></nav>
+        <p class="eyebrow">Web platform</p><h1 class="article-title">Streaming AI Voice in a Unity WebGL Build: What Breaks and What Works</h1>
+        <p class="lead">A character that talks in the Editor can fall silent in the browser. Unity&#x27;s Web platform has no threads, no Microphone class and no streamed AudioClip, so voice needs its own design there rather than a few platform checks.</p>
+        <div class="article-meta"><span>By Alessandro Puddu</span><time datetime="2026-10-13">13 October 2026</time><span>6 min read</span></div>
+      </div></header>
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Article contents"><strong>In this article</strong><ol><li><a href="#limits">Start from the platform's limits</a></li><li><a href="#playback">Play streamed speech as a queue of short clips</a></li><li><a href="#socket">Bridge the browser's WebSocket yourself</a></li><li><a href="#speech">Use the browser for speech input, and plan for its gaps</a></li><li><a href="#pacing">Pace the text to the voice</a></li><li><a href="#browser">Respect the browser's rules</a></li><li><a href="#tests">Test the paths players will hit</a></li></ol></aside>
+        <div class="article-body">
+          <div class="article-note"><strong>Engineering patterns, not a client case study.</strong><span>Examples are generic. No client code, private project details or identifiable results are reproduced.</span></div>
+          <h2 id="limits">Start from the platform's limits</h2>
+          <p>A Unity Web build runs your C# code on the browser's main thread and plays sound through the browser's Web Audio API, with a deliberately limited feature set. Four limits shape any voice feature, and each one tends to be discovered late, in a build rather than in the Editor:</p>
+          <ul>
+          <li><strong>No streamed clips.</strong> <code>AudioClip.Create</code> works only with streaming off and every sample available up front. With streaming on, the PCM reader callback fires once at creation and never again, so a clip meant to fill as audio arrives stays silent.</li>
+          <li><strong>No Microphone class.</strong> Voice input has to come from the browser.</li>
+          <li><strong>No C# threads.</strong> <code>Task.Delay</code> depends on a timer thread and can simply never resume, and thread-pool work does not run. Use <code>Awaitable</code> waits or frame-based loops instead.</li>
+          <li><strong>No .NET sockets or desktop native libraries.</strong> System networking is unavailable, and a speech library that ships as a desktop native plugin breaks the build unless its assemblies exclude the Web platform.</li>
+          </ul>
+          <p>The design that survives this is a small set of interfaces with one implementation per platform, chosen at composition time: a transport for the voice stream, a sink that receives audio samples, a recognizer for speech input and a playback driver. Conversation logic receives text, samples and events, and never asks which platform it is on. Unity's <a href="https://docs.unity3d.com/Manual/webgl-audio.html">Web audio documentation</a> lists what is supported in the version you ship.</p>
+
+          <h2 id="playback">Play streamed speech as a queue of short clips</h2>
+          <p>On desktop and headset builds, a streamed clip can be filled from a buffer as audio arrives. In the browser, accumulate the incoming samples instead and cut them into short, non-streamed clips of about half a second, each created with all its samples. Play the clips back to back on one AudioSource. Lip sync components typically analyze a single source, so alternating two sources to hide the gaps would break the mouth movement.</p>
+          <p>Three details decide whether this sounds like one voice:</p>
+          <ul>
+          <li><strong>Measure progress from samples, not estimates.</strong> A TTS server's estimate of the final length can be badly wrong. Track the duration actually received and actually played, and drive subtitles and gestures from those.</li>
+          <li><strong>Define “finished speaking” explicitly.</strong> It means the stream is complete and every chunk has been consumed. <code>AudioSource.isPlaying</code> is false for a moment between chunks and cannot answer the question.</li>
+          <li><strong>Own the clips you create.</strong> Destroy them when the line ends or is cancelled. Clips created at runtime are not reclaimed until you destroy them, and a long session accumulates audio memory.</li>
+          </ul>
+
+          <h2 id="socket">Bridge the browser's WebSocket yourself</h2>
+          <p>For a streaming TTS service, the Web build needs the browser's own WebSocket, reached through a small JavaScript plugin. Text frames can be passed to C# as strings. Binary frames carry the audio: copy the ArrayBuffer into the WebAssembly heap, pass the pointer and length to C#, copy the bytes out and free the allocation once the synchronous call returns. Keep the desktop and headset transport behind the same interface, so the provider code above it is identical on every platform.</p>
+          <p>Streaming protocols have edge cases that only appear under real traffic, and each of these produced silence rather than an error:</p>
+          <ul>
+          <li>A request resolved on its first metadata frame was removed from the pending table, so the audio chunks that followed were dropped as unknown. Keep a request pending until its completion message.</li>
+          <li>The server skipped the metadata frame for very short clips and sent audio straight away. Route that audio to the oldest pending request and synthesize the metadata it never received.</li>
+          <li>An exception inside the receive loop's event dispatch ended the loop without a log line. Catch and log inside the loop, so one bad message cannot kill the connection.</li>
+          <li>A disconnect left open clips waiting forever for more samples. Mark every open stream complete when the socket closes, so playback can finish what it has.</li>
+          </ul>
+          <p>Disposal should follow one ownership chain, from the conversation down to the playback driver, the queue, the provider and the transport, with every level safe to dispose twice. Leaked cancellation sources and streams nobody marks complete tend to appear as silence or hangs a few messages into a session, not on the first one.</p>
+
+          <h2 id="speech">Use the browser for speech input, and plan for its gaps</h2>
+          <p>Without a Microphone class, speech-to-text in the browser goes through the Web Speech API, again via a small plugin that reports results to a receiver object. It is the shortest path, with real constraints. It is not available in every browser: Firefox does not enable it by default. Chrome has relied on a remote recognition service, which belongs in your privacy policy. It also needs a secure page and the user's permission.</p>
+          <p>Make the bridge guarantee exactly one outcome per recording: a transcript, an error, or an empty result when recognition ends without one. The game should never wait for a callback that will not come. Desktop and headset builds can use an offline model behind the same recognizer interface, with the native package excluded from the Web build. Let each platform own its own language setting instead of syncing two sources of truth.</p>
+
+          <h2 id="pacing">Pace the text to the voice</h2>
+          <p>When the reply streams in as text, the voice and the subtitles have to agree on what has been said. Buffer the text to a phrase boundary before synthesizing: a fragment synthesized alone sounds flat, and a chunk can end in the middle of a word. Treat an ellipsis as a pause, not a sentence end, and remember that the last character of a streamed chunk is ambiguous. A period may be the first dot of an ellipsis, so wait for the next token before deciding.</p>
+          <p>Clean the text before it reaches the voice. Strip any markup the model leaked into speech, such as an animation tag, and split oversized passages at sentence boundaries so one long reply cannot monopolize the TTS server. Reveal subtitles sentence by sentence as each sentence's audio starts, so the text never runs far ahead of the voice and pauses when a gesture freezes the presentation.</p>
+
+          <h2 id="browser">Respect the browser's rules</h2>
+          <p>Browsers start audio and fullscreen only after a user gesture. Start the audio context and request fullscreen from an explicit click rather than from game logic, and treat the first spoken line as something that may have to wait for that click. Diagnostics need a route too: players cannot send you a player log from a browser tab, so forward an allowlisted set of log tags to the browser console and redact tokens before they leave the page. That console is often the only evidence you get of a launch failure on someone else's machine.</p>
+
+          <h2 id="tests">Test the paths players will hit</h2>
+          <ul>
+          <li>The first spoken line after a fresh page load, before and after the first click.</li>
+          <li>A reply that generates faster than it plays, and one that stalls halfway.</li>
+          <li>A new message while the character is speaking: playback stops, queued audio is discarded, and nothing old plays later.</li>
+          <li>A very short line, a very long one and a line full of markup.</li>
+          <li>A dropped connection in the middle of a sentence.</li>
+          <li>Speech input in a browser that does not support it, and with permission denied.</li>
+          <li>A long session: memory stays flat as clips are created and destroyed.</li>
+          </ul>
+          <p>The architecture that makes this testable is the one described in <a href="/insights/unity-llm-speech-integration/">LLM and Speech Integration in Unity</a>: a turn that owns its work, and platform details behind boundaries that say what the product needs.</p>
+          <div class="article-note"><strong>Shipping a connected Unity product to the browser?</strong><span>See my <a href="/services/unity-porting-webgl-vr/">WebGL and VR porting work</a> or the <a href="/capabilities/">full capability map</a>.</span></div>
+        </div>
+      </div>
+    </article>
+    <section class="section section-compact"><div class="container cta-panel"><div><p class="eyebrow">Voice in the browser</p><h2>Putting a character that talks into a browser build?</h2><p>Share the target browsers, the voice and speech services you use and where the voice breaks today.</p></div><div class="cta-actions"><a class="button button-primary" href="mailto:alessandro.puddu94@gmail.com?subject=Unity%20WebGL%20voice">Email Alessandro</a><a class="button button-light" href="https://calendar.app.google/VTckHGJEZJ2M4pQX7" target="_blank" rel="noopener">Book a 30-minute fit call</a></div></div></section>
+  </main>
+  <footer class="site-footer"><div class="container"><div class="footer-grid"><div class="footer-copy"><a class="brand" href="/"><strong>Solid Code Interactive</strong><span>Unity · XR · Full-Stack Engineering Studio</span></a><p>Independent Unity, VR/XR and full-stack TypeScript engineering studio led by Alessandro Puddu.</p></div><nav class="footer-links" aria-label="Footer navigation"><a href="/work/">Selected work</a><a href="/services/unity-xr-voice-ai/">XR &amp; Voice AI</a><a href="/work-with-me/">Services</a><a href="/capabilities/">Capabilities</a><a href="/insights/">Insights</a><a href="/about/">Studio</a><a href="/contact/">Contact</a><a href="/AlessandroPuddu_CV.pdf">Download CV</a><a href="/it/sviluppatore-unity-freelance/" lang="it">Italiano</a></nav></div><div class="footer-bottom"><span>© 2026 Solid Code Interactive (Solid Code di Alessandro Puddu).</span><span><a href="mailto:alessandro.puddu94@gmail.com">alessandro.puddu94@gmail.com</a></span></div></div></footer>
+  <script src="/assets/js/site.js?v=20261211-17" defer></script>
+</body>
+</html>

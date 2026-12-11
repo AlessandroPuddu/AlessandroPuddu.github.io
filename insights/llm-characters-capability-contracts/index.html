@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dependable LLM Characters in Unity | Alessandro Puddu</title>
+  <meta name="description" content="How to keep LLM-driven game characters dependable: the game declares what a character can do, replies are structured and validated, code owns game state, and prompts are tested like code.">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#f8f6f1">
+  <link rel="canonical" href="https://solidcodeinteractive.com/insights/llm-characters-capability-contracts/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Dependable LLM Characters: Capability Contracts, Structured Replies and Behavior Tests">
+  <meta property="og:description" content="How to keep LLM-driven game characters dependable: the game declares what a character can do, replies are structured and validated, code owns game state, and prompts are tested like code.">
+  <meta property="og:url" content="https://solidcodeinteractive.com/insights/llm-characters-capability-contracts/">
+  <meta property="og:image" content="https://solidcodeinteractive.com/assets/images/og-engineering.png">
+  <meta property="article:published_time" content="2026-10-13">
+  <meta property="article:author" content="Alessandro Puddu">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/css/site.css?v=20261211-17">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"Article","headline":"Dependable LLM Characters: Capability Contracts, Structured Replies and Behavior Tests","description":"How to keep LLM-driven game characters dependable: the game declares what a character can do, replies are structured and validated, code owns game state, and prompts are tested like code.","image":"https://solidcodeinteractive.com/assets/images/og-engineering.png","datePublished":"2026-10-13","dateModified":"2026-10-13","mainEntityOfPage":"https://solidcodeinteractive.com/insights/llm-characters-capability-contracts/","author":{"@type":"Person","@id":"https://solidcodeinteractive.com/#person","name":"Alessandro Puddu"}}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header"><div class="container header-inner"><a class="brand" href="/"><strong>Solid Code Interactive</strong><span>Unity · XR · Full-Stack Engineering Studio</span></a><button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-navigation" data-nav-toggle><span aria-hidden="true"></span></button><nav class="site-nav" id="site-navigation" aria-label="Primary navigation" data-site-nav data-open="false"><ul class="nav-links"><li><a href="/work/" data-nav-link>Work</a></li><li><a href="/services/unity-xr-voice-ai/" data-nav-link>XR &amp; Voice AI</a></li><li><a href="/work-with-me/" data-nav-link>Services</a></li><li><a href="/capabilities/" data-nav-link>Capabilities</a></li><li><a href="/insights/" data-nav-link>Insights</a></li><li><a href="/about/" data-nav-link>Studio</a></li></ul><a class="button button-small button-dark" href="/contact/">Book a call</a></nav></div></header>
+  <main id="main-content">
+    <article>
+      <header class="article-header"><div class="container">
+        <nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="/">Home</a></li><li><a href="/insights/">Insights</a></li><li aria-current="page">Dependable LLM characters</li></ol></nav>
+        <p class="eyebrow">AI characters</p><h1 class="article-title">Dependable LLM Characters: Capability Contracts, Structured Replies and Behavior Tests</h1>
+        <p class="lead">A character that talks well in a demo can still break a game. It names animations that do not exist, changes state it should not touch, or drifts after a harmless prompt edit. Treat the model&#x27;s reply as untrusted input to a contract the game owns, and test behavior the way you test code.</p>
+        <div class="article-meta"><span>By Alessandro Puddu</span><time datetime="2026-10-13">13 October 2026</time><span>5 min read</span></div>
+      </div></header>
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Article contents"><strong>In this article</strong><ol><li><a href="#capabilities">Let the game declare what the character can do</a></li><li><a href="#structure">Constrain the reply, then validate it anyway</a></li><li><a href="#state">Let the model judge, and let the code decide</a></li><li><a href="#durability">Make every turn durable</a></li><li><a href="#limits">Keep hard limits independent of the prompt's wording</a></li><li><a href="#testing">Test behavior like code</a></li></ol></aside>
+        <div class="article-body">
+          <div class="article-note"><strong>Engineering patterns, not a client case study.</strong><span>Examples are generic. No client code, private project details or identifiable results are reproduced.</span></div>
+          <h2 id="capabilities">Let the game declare what the character can do</h2>
+          <p>A model can only act through what the game can perform: gestures and animations, moods and facial expressions, voice styles, and the gameplay actions that are valid right now. Make the game the owner of that list. Each character carries its catalog, with a short description of what every entry does, and sends it with every request. The backend renders the prompt rules from what it receives and keeps no copy of its own, so adding an animation or retiring a mood updates the prompt and the validator in the same change.</p>
+          <p>Examples in the prompt matter more than instructions. Placeholder examples get copied literally, and a format example filled with default values gets parroted back. Use real catalog ids in examples, keep them short, and say what to do with an action the character cannot perform: describe it in narration instead of inventing a tag.</p>
+          <p>Voice belongs to the same contract. Instead of one mood preset for a whole reply, the model can tag each spoken line with weighted emotions, for example <code>[voice:happy 3, surprised 2]</code>. The character's voice profile owns the vocabulary: the emotions the voice model supports, any blends authored on top of them, what each strength band means, and examples. The client drops names outside the vocabulary, scales weights that exceed the maximum while keeping their proportions, and falls back to the mood preset at reduced strength when a line has no valid tag.</p>
+
+          <h2 id="structure">Constrain the reply, then validate it anyway</h2>
+          <p>Ask for structure, and enforce it where the inference server allows: a JSON schema, a grammar, or both, since some servers honor only grammars. Offer only the actions that are valid in the current state; if an offer can be made only at certain moments, the grammar for every other moment should not contain it. Then validate anyway. Parse tags tolerantly, drop what is unknown, clamp what is out of range, and check every gameplay action and its arguments in code before it can change anything.</p>
+          <p>Think about the shape of a turn as well. Generating the visible reply and the structured turn state in one response, inside a single envelope the backend decodes, avoids a second call that can disagree with the first and removes a round trip of latency. Keep the conversation text and the structured state in separate parts of the envelope, so a change to one never requires reparsing the other.</p>
+
+          <h2 id="state">Let the model judge, and let the code decide</h2>
+          <p>Games built around relationships, reputation or trust are tempting to hand over to the model entirely. Resist it. Let the model rate how a player's move lands, for example as a strength from -3 to 3 on each axis the design tracks, and let deterministic game code turn that rating into state changes: tunable scales, clamps, thresholds with hysteresis, cooldowns and the rules for moving between tiers. Designers can tune that code; nobody can tune a paragraph of prompt into exact numbers.</p>
+          <p>Two habits keep the boundary clean. First, describe the current state to the model as plain facts written by the game, not as history it has to interpret. Second, keep decision flags out of the conversation prompt. A flag that says a character is ready for some event gets fulfilled because the model can see it, not because the conversation earned it. When live tests show the model judging a situation badly, for example penalizing a player for politely declining an offer, a rule in code is usually more reliable than another sentence in the prompt.</p>
+
+          <h2 id="durability">Make every turn durable</h2>
+          <p>A turn changes several things at once: the visible conversation, the game state and sometimes the world around the character. Commit them together. A pending turn becomes part of the conversation only once its state is saved, and regenerating the latest answer replaces the pending candidate instead of appending a second one. Save the player's gameplay choices when they happen, before the character answers, so a lost or regenerated reply never loses the event that caused it. Reopening a conversation should restore any offer that was still open, without calling the model again.</p>
+
+          <h2 id="limits">Keep hard limits independent of the prompt's wording</h2>
+          <p>Safety and content rules belong in a dedicated section near the top of the prompt and in a short final reminder, and they should also exist in code wherever a violation can be detected. Refusals should stay in character: a character who breaks into assistant-style boilerplate ruins the scene, while one who declines in their own voice keeps it. Test the limits on every prompt change, not only on the day they were written.</p>
+
+          <h2 id="testing">Test behavior like code</h2>
+          <p>Prompt changes are code changes, and the most useful tests are cheap:</p>
+          <ul>
+          <li><strong>Golden prompts.</strong> Render the complete prompt for fixed inputs and compare it word for word in a unit test. Every change becomes a reviewable diff instead of a surprise in production.</li>
+          <li><strong>Contract tests.</strong> Check the API description against what the backend actually sends and what the game client reads.</li>
+          <li><strong>Fail-fast live suites.</strong> A few dozen short, scripted cases against the real model, both cold and mid-conversation, run after every prompt iteration, plus a regression suite and a safety gate before release.</li>
+          <li><strong>Rates, not anecdotes.</strong> Measure behavior over many replies: how often tags are valid, how often the model uses names outside the vocabulary, how many turns pass before an expected event. One good reply proves nothing.</li>
+          <li><strong>Injection in the Editor.</strong> A debug tool that injects a message or a state into a running conversation reaches edge cases without replaying a whole session.</li>
+          </ul>
+          <p>If the server may switch models, detect the chat template from the template's own special tokens when an exact match fails, so a model change on the server does not force a client release. The result is a character whose personality can evolve every week while the game around it stays predictable. For the streaming, interruption and platform side of the same system, see <a href="/insights/unity-llm-speech-integration/">LLM and Speech Integration in Unity</a>.</p>
+          <div class="article-note"><strong>Building characters players can talk to?</strong><span>I integrate LLMs, voice and character presentation in Unity and own the backend behind them. See <a href="/capabilities/">capabilities</a>.</span></div>
+        </div>
+      </div>
+    </article>
+    <section class="section section-compact"><div class="container cta-panel"><div><p class="eyebrow">AI characters</p><h2>Building a character players can talk to?</h2><p>Tell me what the character must do in the game, which models and voices you use, and where it misbehaves today.</p></div><div class="cta-actions"><a class="button button-primary" href="mailto:alessandro.puddu94@gmail.com?subject=LLM%20characters">Email Alessandro</a><a class="button button-light" href="https://calendar.app.google/VTckHGJEZJ2M4pQX7" target="_blank" rel="noopener">Book a 30-minute fit call</a></div></div></section>
+  </main>
+  <footer class="site-footer"><div class="container"><div class="footer-grid"><div class="footer-copy"><a class="brand" href="/"><strong>Solid Code Interactive</strong><span>Unity · XR · Full-Stack Engineering Studio</span></a><p>Independent Unity, VR/XR and full-stack TypeScript engineering studio led by Alessandro Puddu.</p></div><nav class="footer-links" aria-label="Footer navigation"><a href="/work/">Selected work</a><a href="/services/unity-xr-voice-ai/">XR &amp; Voice AI</a><a href="/work-with-me/">Services</a><a href="/capabilities/">Capabilities</a><a href="/insights/">Insights</a><a href="/about/">Studio</a><a href="/contact/">Contact</a><a href="/AlessandroPuddu_CV.pdf">Download CV</a><a href="/it/sviluppatore-unity-freelance/" lang="it">Italiano</a></nav></div><div class="footer-bottom"><span>© 2026 Solid Code Interactive (Solid Code di Alessandro Puddu).</span><span><a href="mailto:alessandro.puddu94@gmail.com">alessandro.puddu94@gmail.com</a></span></div></div></footer>
+  <script src="/assets/js/site.js?v=20261211-17" defer></script>
+</body>
+</html>

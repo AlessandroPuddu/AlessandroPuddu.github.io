@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adding Multiplayer to a Single-Player Unity Game | Alessandro Puddu</title>
+  <meta name="description" content="How to add online play to a finished single-player Unity game: a session layer beside the game, host-authoritative state, explicit phases and rules, late joiners, spectators, voice and results that survive disconnects.">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#f8f6f1">
+  <link rel="canonical" href="https://solidcodeinteractive.com/insights/adding-multiplayer-single-player-unity/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Adding Multiplayer to a Single-Player Unity Game Without Rewriting It">
+  <meta property="og:description" content="How to add online play to a finished single-player Unity game: a session layer beside the game, host-authoritative state, explicit phases and rules, late joiners, spectators, voice and results that survive disconnects.">
+  <meta property="og:url" content="https://solidcodeinteractive.com/insights/adding-multiplayer-single-player-unity/">
+  <meta property="og:image" content="https://solidcodeinteractive.com/assets/images/og-engineering.png">
+  <meta property="article:published_time" content="2026-10-13">
+  <meta property="article:author" content="Alessandro Puddu">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/css/site.css?v=20261211-17">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"Article","headline":"Adding Multiplayer to a Single-Player Unity Game Without Rewriting It","description":"How to add online play to a finished single-player Unity game: a session layer beside the game, host-authoritative state, explicit phases and rules, late joiners, spectators, voice and results that survive disconnects.","image":"https://solidcodeinteractive.com/assets/images/og-engineering.png","datePublished":"2026-10-13","dateModified":"2026-10-13","mainEntityOfPage":"https://solidcodeinteractive.com/insights/adding-multiplayer-single-player-unity/","author":{"@type":"Person","@id":"https://solidcodeinteractive.com/#person","name":"Alessandro Puddu"}}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header"><div class="container header-inner"><a class="brand" href="/"><strong>Solid Code Interactive</strong><span>Unity · XR · Full-Stack Engineering Studio</span></a><button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-navigation" data-nav-toggle><span aria-hidden="true"></span></button><nav class="site-nav" id="site-navigation" aria-label="Primary navigation" data-site-nav data-open="false"><ul class="nav-links"><li><a href="/work/" data-nav-link>Work</a></li><li><a href="/services/unity-xr-voice-ai/" data-nav-link>XR &amp; Voice AI</a></li><li><a href="/work-with-me/" data-nav-link>Services</a></li><li><a href="/capabilities/" data-nav-link>Capabilities</a></li><li><a href="/insights/" data-nav-link>Insights</a></li><li><a href="/about/" data-nav-link>Studio</a></li></ul><a class="button button-small button-dark" href="/contact/">Book a call</a></nav></div></header>
+  <main id="main-content">
+    <article>
+      <header class="article-header"><div class="container">
+        <nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="/">Home</a></li><li><a href="/insights/">Insights</a></li><li aria-current="page">Adding multiplayer</li></ol></nav>
+        <p class="eyebrow">Multiplayer architecture</p><h1 class="article-title">Adding Multiplayer to a Single-Player Unity Game Without Rewriting It</h1>
+        <p class="lead">A finished single-player game already has its rules, content and feel. Online play adds one question to every system: whose state is true? Answer it once, in a session layer, instead of in every feature.</p>
+        <div class="article-meta"><span>By Alessandro Puddu</span><time datetime="2026-10-13">13 October 2026</time><span>4 min read</span></div>
+      </div></header>
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Article contents"><strong>In this article</strong><ol><li><a href="#session">Put a session layer beside the game, not inside it</a></li><li><a href="#rules">Make phases and rules explicit</a></li><li><a href="#reuse">Reuse single-player systems through adapters</a></li><li><a href="#joining">Plan for late joiners and spectators</a></li><li><a href="#voice">Add voice without coupling the game to it</a></li><li><a href="#results">Report results that survive disconnects</a></li><li><a href="#testing">Test with two instances, at speed</a></li></ol></aside>
+        <div class="article-body">
+          <div class="article-note"><strong>Engineering patterns, not a client case study.</strong><span>Examples are generic. No client code, private project details or identifiable results are reproduced.</span></div>
+          <h2 id="session">Put a session layer beside the game, not inside it</h2>
+          <p>The single-player game keeps working as it is. Beside it, add a connection object that lives across scene loads and can host or join a session on top of your networking package. Let the host run the server and join it like any other player, over loopback, so there is one code path for players instead of a special case for the host.</p>
+          <p>Keep the authoritative session free of scene references: the roster, the phase, the rules and the standings, plus the code that changes them. That makes it testable without a scene, and a dedicated server can run the same code later. Every instance, the host included, renders the same session state, and players change it only by sending requests the host accepts or refuses: join, leave, spectate, restart. Send the game version before anything else when a player joins, and turn a mismatch away with a clear message. A separate protocol number tends to be forgotten; the build's own version is not.</p>
+
+          <h2 id="rules">Make phases and rules explicit</h2>
+          <p>A session is a state machine: lobby, countdown, play, finish and results, with transitions the host runs. Put the rules in one object, authored with defaults and fixed when the server is created: the number of players, the duration of each phase, what happens between rounds and what the owner may change. Word those rules in one place, so the server list, the creation form and the loading screen never describe the same server differently.</p>
+          <p>Owner actions such as restart and close belong in the same model. When a phase forbids an action, show it disabled with the reason instead of hiding it. Players learn the rules from the interface far faster than from documentation.</p>
+
+          <h2 id="reuse">Reuse single-player systems through adapters</h2>
+          <p>The local player keeps its own controller, physics and feel. Remote players are lighter bodies driven by replicated state. The interface reads a feed built from the session state, with standings, gaps, events and timing, instead of from single-player systems that only know about the local player. Compute shared numbers once, on the host, and send them; if every instance computes the gap to the leader from its own clock, the screens will disagree.</p>
+          <p>Look for single-player assumptions that become bugs with company. A hidden local object must hide its physics body too, or a spectator's invisible avatar becomes an obstacle nobody can see. Rules that switch collisions on and off between particular players are easier to express per pair of colliders than by moving everyone between physics layers.</p>
+
+          <h2 id="joining">Plan for late joiners and spectators</h2>
+          <p>Joining a session in progress is a design decision, not just a network feature. Decide where a late player appears, ideally at a dedicated safe spawn away from the action; whether they can collide with others immediately or only after a short grace condition; and how they are ranked against players who started on time. If a level has no safe spawn points yet, the feature should say so and refuse, rather than drop someone into the middle of the action.</p>
+          <p>Spectators are cheap to support once the session state is the source of truth: they render the same state without a body of their own. Let them follow any player, keep their camera choice between rounds, and give them a clear path to take a free slot when the rules allow it.</p>
+
+          <h2 id="voice">Add voice without coupling the game to it</h2>
+          <p>A voice channel per session is often what makes multiplayer feel social. Join it with the player's id when the session is entered, decide whether voices are positional or global, and route playback through the game's own audio system so mixing and ducking keep working. Keep the voice package behind one component; nothing else in the game should reference it.</p>
+
+          <h2 id="results">Report results that survive disconnects</h2>
+          <p>Results are where online play meets the backend. The host keeps one record per match through its phases and posts the results when it ends; each player saves their own records under that match. Both must survive a lost reply or a dropped connection: hold unacknowledged writes, resend them after reconnecting, and let the server store repeats once. The details are in <a href="/insights/game-backend-idempotent-writes/">Lost Replies and Double Saves</a>.</p>
+
+          <h2 id="testing">Test with two instances, at speed</h2>
+          <p>Multiplayer bugs live in timing and order. Run two instances side by side, headless where possible and at an accelerated time scale, and script the sessions you care about: a player joining late, one leaving mid-match, a spectator taking a slot between rounds, a wrong game version, a wrong and a right password, the backend going down mid-match. Then repeat the important flows on the target hardware with real input, because a menu that works with a mouse can still be unreachable with a controller in VR.</p>
+          <div class="article-note"><strong>Adding online play to an existing game?</strong><span>An <a href="/work-with-me/#delivery">end-to-end engagement</a> can own the session layer, the interface and the backend records together.</span></div>
+        </div>
+      </div>
+    </article>
+    <section class="section section-compact"><div class="container cta-panel"><div><p class="eyebrow">Multiplayer</p><h2>Adding online play to a game that shipped single-player?</h2><p>Share the genre, the networking package if you already have one, and the mode you want to add first.</p></div><div class="cta-actions"><a class="button button-primary" href="mailto:alessandro.puddu94@gmail.com?subject=Adding%20multiplayer">Email Alessandro</a><a class="button button-light" href="https://calendar.app.google/VTckHGJEZJ2M4pQX7" target="_blank" rel="noopener">Book a 30-minute fit call</a></div></div></section>
+  </main>
+  <footer class="site-footer"><div class="container"><div class="footer-grid"><div class="footer-copy"><a class="brand" href="/"><strong>Solid Code Interactive</strong><span>Unity · XR · Full-Stack Engineering Studio</span></a><p>Independent Unity, VR/XR and full-stack TypeScript engineering studio led by Alessandro Puddu.</p></div><nav class="footer-links" aria-label="Footer navigation"><a href="/work/">Selected work</a><a href="/services/unity-xr-voice-ai/">XR &amp; Voice AI</a><a href="/work-with-me/">Services</a><a href="/capabilities/">Capabilities</a><a href="/insights/">Insights</a><a href="/about/">Studio</a><a href="/contact/">Contact</a><a href="/AlessandroPuddu_CV.pdf">Download CV</a><a href="/it/sviluppatore-unity-freelance/" lang="it">Italiano</a></nav></div><div class="footer-bottom"><span>© 2026 Solid Code Interactive (Solid Code di Alessandro Puddu).</span><span><a href="mailto:alessandro.puddu94@gmail.com">alessandro.puddu94@gmail.com</a></span></div></div></footer>
+  <script src="/assets/js/site.js?v=20261211-17" defer></script>
+</body>
+</html>
