@@ -588,18 +588,16 @@ select {
   line-height: 1.4;
 }
 
-/* Company Wordmark / Experience Strip */
+/* Company Wordmark / Experience Strip (Quiet, Unboxed Editorial Bar) */
 
 .logo-strip {
-  margin-top: 1.5rem;
-  padding: 1.15rem 1.4rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.72);
+  margin-top: clamp(2.4rem, 4.5vw, 3.6rem);
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--line);
 }
 
 .logo-strip-label {
-  margin: 0 0 0.85rem;
+  margin: 0 0 1.1rem;
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 0.7rem;
@@ -611,38 +609,253 @@ select {
 .logo-strip-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem 1.25rem;
-  align-items: center;
+  gap: 1rem 2rem;
+  align-items: start;
 }
 
 .logo-mark {
   display: flex;
   flex-direction: column;
-  gap: 0.18rem;
-  padding: 0.55rem 0.75rem;
-  border-left: 2px solid var(--line-strong);
-  transition: border-color 150ms ease;
-}
-
-.logo-mark:hover {
-  border-left-color: var(--accent);
+  gap: 0.22rem;
 }
 
 .logo-mark strong {
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: 1.06rem;
+  font-size: 1.04rem;
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.15;
+  opacity: 0.86;
 }
 
 .logo-mark span {
   color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+/* Calm Editorial Homepage Components */
+
+.work-grid-clean {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1.35rem, 2.5vw, 2rem);
+}
+
+.work-tile {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.work-tile:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-2px);
+}
+
+.work-tile-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.15rem;
+  padding: 1.5rem 1.6rem 1.6rem;
+}
+
+.work-tile-kicker {
+  margin: 0;
+  color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 0.69rem;
+  font-size: 0.72rem;
   font-weight: 600;
-  line-height: 1.3;
+  letter-spacing: 0.02em;
+}
+
+.work-tile-kicker strong {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.work-tile h3 {
+  margin: 0.5rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.22rem, 1.8vw, 1.42rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.work-tile p {
+  margin: 0.55rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.93rem;
+  line-height: 1.58;
+}
+
+.work-tile-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.25rem;
+  padding-top: 0.25rem;
+}
+
+/* Borderless 4-Column Services Strip (Inspired by Mario / Exoa Calm Hierarchy) */
+
+.services-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.service-col {
+  display: flex;
+  flex-direction: column;
+  padding-top: 1.2rem;
+  border-top: 2px solid var(--ink);
+}
+
+.service-col:first-child {
+  border-top-color: var(--accent);
+}
+
+.service-col h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.service-col p {
+  margin: 0.65rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.91rem;
+  line-height: 1.58;
+}
+
+.service-col .text-link {
+  margin-top: auto;
+  padding-top: 1.1rem;
+}
+
+/* Clean Hairline Engagement & Audience Rows */
+
+.audience-notes {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.audience-notes p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.audience-notes strong {
+  color: var(--ink);
+}
+
+.model-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.model-rows li {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.model-rows .number {
+  color: var(--mint);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding-top: 0.15rem;
+}
+
+.model-rows h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.model-rows p {
+  margin: 0.35rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.93rem;
+  line-height: 1.55;
+}
+
+/* Minimal Hairline FAQ Accordion */
+
+.faq-list-clean {
+  border-top: 1px solid var(--line);
+}
+
+.faq-list-clean .faq-item {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.faq-list-clean .faq-item summary {
+  padding: 1.15rem 0;
+}
+
+.faq-list-clean .faq-item p {
+  padding: 0 0 1.2rem;
+}
+
+/* Clean 3-Column Footer */
+
+.footer-grid-3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.7fr) minmax(0, 0.95fr);
+  gap: 2.5rem;
+}
+
+.footer-col-title {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.footer-col-links {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.footer-col-links a {
+  color: var(--ink-soft);
+  font-size: 0.87rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.footer-col-links a:hover {
+  color: var(--accent);
 }
 
 /* Sections */
@@ -2263,7 +2476,8 @@ select {
   .article-aside { display: none; }
 
   .card-grid,
-  .article-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .article-grid,
+  .services-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 46rem) {
@@ -2283,6 +2497,8 @@ select {
 
   .card-grid,
   .card-grid-4,
+  .work-grid-clean,
+  .services-strip,
   .partner-grid,
   .engagement-strip,
   .showcase-grid,
@@ -2292,6 +2508,7 @@ select {
   .capability-columns,
   .contact-grid,
   .footer-grid,
+  .footer-grid-3,
   .cta-panel {
     grid-template-columns: 1fr;
   }
