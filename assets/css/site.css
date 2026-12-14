@@ -588,6 +588,63 @@ select {
   line-height: 1.4;
 }
 
+/* Company Wordmark / Experience Strip */
+
+.logo-strip {
+  margin-top: 1.5rem;
+  padding: 1.15rem 1.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.logo-strip-label {
+  margin: 0 0 0.85rem;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.logo-strip-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+}
+
+.logo-mark {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  padding: 0.55rem 0.75rem;
+  border-left: 2px solid var(--line-strong);
+  transition: border-color 150ms ease;
+}
+
+.logo-mark:hover {
+  border-left-color: var(--accent);
+}
+
+.logo-mark strong {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.06rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.logo-mark span {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
 /* Sections */
 
 .section {
@@ -2221,7 +2278,8 @@ select {
   .hero-actions .button,
   .cta-actions .button { width: 100%; }
 
-  .proof-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .proof-grid,
+  .logo-strip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
   .card-grid,
   .card-grid-4,
