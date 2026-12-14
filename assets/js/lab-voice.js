@@ -219,7 +219,7 @@ function createSpatialPanelRenderer() {
 
     ctx.fillStyle = '#38bdf8';
     ctx.font = 'bold 15px monospace';
-    ctx.fillText('UNITY 6 WORLD-SPACE UI TOOLKIT · VOICE & CONTRACTS', 34, 42);
+    ctx.fillText('UNITY WORLD-SPACE UI TOOLKIT · VOICE & CONTRACTS', 34, 42);
 
     const modeBadge = state.voiceStreaming ? 'STREAMING · 420MS TTFA' : 'BLOCKING · 2.45S STALL';
     ctx.fillStyle = state.voiceStreaming ? 'rgba(16, 185, 129, 0.22)' : 'rgba(245, 158, 11, 0.22)';

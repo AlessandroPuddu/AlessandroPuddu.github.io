@@ -78,7 +78,7 @@
         badge: "Meta Quest · Official Trailer",
         caption: "RACECLUB — Meta Quest Early Access Launch Trailer",
         title: "RaceClub · Sandbox VR",
-        sub: "Unity 6 · UI Toolkit · VR Gameplay · Multiplayer (Beta)",
+        sub: "Unity · UI Toolkit · VR Gameplay · Multiplayer (Beta)",
         storeUrl: "https://www.meta.com/experiences/raceclub/8300022403455733/",
         storeLabel: "Meta Quest Store"
       },
