@@ -588,51 +588,95 @@ select {
   line-height: 1.4;
 }
 
-/* Company Wordmark / Experience Strip (Quiet, Unboxed Editorial Bar) */
+/* Moving Company Logo Marquee Strip (Inspired by exoa.dev) */
 
 .logo-strip {
-  margin-top: clamp(2.4rem, 4.5vw, 3.6rem);
+  margin-top: clamp(2.6rem, 4.5vw, 3.8rem);
   padding-top: 1.75rem;
   border-top: 1px solid var(--line);
 }
 
 .logo-strip-label {
-  margin: 0 0 1.1rem;
+  margin: 0 0 1.25rem;
+  text-align: center;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
-.logo-strip-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem 2rem;
-  align-items: start;
+.logo-marquee {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding: 0.5rem 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
 }
 
-.logo-mark {
+.logo-marquee-track {
   display: flex;
-  flex-direction: column;
-  gap: 0.22rem;
+  width: max-content;
+  align-items: center;
+  animation: logo-marquee 34s linear infinite;
+  will-change: transform;
 }
 
-.logo-mark strong {
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 1.04rem;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
-  opacity: 0.86;
+.logo-marquee:hover .logo-marquee-track {
+  animation-play-state: paused;
 }
 
-.logo-mark span {
-  color: var(--muted);
-  font-size: 0.76rem;
-  line-height: 1.35;
+.logo-marquee-group {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: clamp(3rem, 6vw, 5.25rem);
+  padding-right: clamp(3rem, 6vw, 5.25rem);
+}
+
+.logo-marquee-item {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.88;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.logo-marquee-item:hover {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.logo-marquee-item img {
+  display: block;
+  width: auto;
+  height: 34px;
+  max-width: none;
+  object-fit: contain;
+}
+
+.logo-marquee-item img.logo-sandbox { height: 26px; }
+.logo-marquee-item img.logo-squircle { height: 42px; }
+.logo-marquee-item img.logo-capgemini { height: 28px; }
+.logo-marquee-item img.logo-gamera { height: 34px; border-radius: 3px; }
+
+@keyframes logo-marquee {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-marquee-track {
+    animation: none;
+    justify-content: center;
+    width: 100%;
+  }
+  .logo-marquee-group[aria-hidden="true"] {
+    display: none;
+  }
 }
 
 /* Calm Editorial Homepage Components */
